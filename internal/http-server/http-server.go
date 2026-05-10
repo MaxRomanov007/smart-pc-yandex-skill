@@ -7,18 +7,18 @@ import (
 	"log/slog"
 	"net/http"
 	"smart-pc-yandex-skill/internal/config"
+	"smart-pc-yandex-skill/internal/http-server/handlers/action"
 	"smart-pc-yandex-skill/internal/http-server/handlers/devices"
+	"smart-pc-yandex-skill/internal/http-server/handlers/query"
 	"smart-pc-yandex-skill/internal/http-server/middlewares/auth"
 	yaReqID "smart-pc-yandex-skill/internal/http-server/middlewares/ya-req-id"
+	"smart-pc-yandex-skill/internal/mqtt"
 	"smart-pc-yandex-skill/internal/services/pcs"
 
 	"github.com/MaxRomanov007/smart-pc-go-lib/logger/sl"
 	"github.com/MaxRomanov007/smart-pc-go-lib/middlewares/logmw"
-	jsonTagName "github.com/MaxRomanov007/smart-pc-go-lib/validator/tag-names/json-tag-name"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/go-chi/render"
-	"github.com/go-playground/validator/v10"
 )
 
 type Server struct {
@@ -33,6 +33,7 @@ func New(
 	log *slog.Logger,
 	cfg config.HTTPServer,
 	pcs *pcs.Service,
+	conn *mqtt.Connection,
 ) *Server {
 	r := chi.NewRouter()
 	r.Use(
@@ -43,14 +44,9 @@ func New(
 		yaReqID.New(log),
 	)
 
-	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		render.JSON(w, r, "hello world")
-	})
-
-	v := validator.New()
-	v.RegisterTagNameFunc(jsonTagName.New())
-
 	r.Get("/user/devices", devices.New(log, pcs))
+	r.Post("/user/devices/query", query.New(log, conn))
+	r.Post("/user/devices/action", action.New(log, conn))
 
 	srv := &http.Server{
 		Addr:         cfg.Address,

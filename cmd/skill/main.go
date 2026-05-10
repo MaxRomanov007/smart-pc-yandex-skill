@@ -7,6 +7,7 @@ import (
 	"smart-pc-yandex-skill/internal/config"
 	httpServer "smart-pc-yandex-skill/internal/http-server"
 	"smart-pc-yandex-skill/internal/lib/logger"
+	"smart-pc-yandex-skill/internal/mqtt"
 	pcsService "smart-pc-yandex-skill/internal/services/pcs"
 	"syscall"
 
@@ -23,7 +24,13 @@ func main() {
 
 	pcs := pcsService.New(cfg.PcService.BaseURL)
 
-	srv := httpServer.New(log, cfg.HTTPServer, pcs)
+	conn, err := mqtt.New(ctx, log, cfg.MQTT)
+	if err != nil {
+		log.Error("failed to create mqtt connection", sl.Err(err))
+		os.Exit(1)
+	}
+
+	srv := httpServer.New(log, cfg.HTTPServer, pcs, conn)
 	go func() {
 		if err := srv.Run(ctx); err != nil {
 			log.Error("http server error", sl.Err(err))
@@ -31,5 +38,5 @@ func main() {
 		}
 	}()
 
-	waitable.WaitAll(srv)
+	waitable.WaitAll(srv, conn)
 }

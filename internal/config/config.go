@@ -17,6 +17,7 @@ type Config struct {
 	Env        string     `yaml:"env"         validate:"required,oneof=dev debug production" env-default:"production"`
 	HTTPServer HTTPServer `yaml:"http_server"`
 	PcService  PcService  `yaml:"pc_service"`
+	MQTT       MQTT       `yaml:"mqtt"`
 }
 
 type HTTPServer struct {
@@ -28,6 +29,14 @@ type HTTPServer struct {
 
 type PcService struct {
 	BaseURL string `yaml:"base_url" env-default:"http://pc-service:8080" validate:"url"`
+}
+
+type MQTT struct {
+	URL                   string        `yaml:"url"                     env-default:"mqtt://localhost:1884"`
+	KeepAlive             uint16        `yaml:"keep_alive"              env-default:"20"`
+	SessionExpiryInterval uint32        `yaml:"session_expiry_interval" env-default:"60"`
+	ClientID              string        `yaml:"client_id"               env-default:"smart-pc-yandex-skill"`
+	ReconnectInterval     time.Duration `yaml:"reconnect_interval"      env-default:"1s"`
 }
 
 func MustLoad() *Config {

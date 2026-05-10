@@ -18,7 +18,7 @@ type PcsGetter interface {
 
 func New(log *slog.Logger, getter PcsGetter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		const op = "http-server.handlers.pcs.id.get-pc"
+		const op = "http-server.handlers.devices"
 		log := log.With(sl.Op(op), sl.ReqID(r))
 
 		uid, _ := auth.GetUserInfo(r)
@@ -35,51 +35,50 @@ func New(log *slog.Logger, getter PcsGetter) http.HandlerFunc {
 		for i, pc := range pcs {
 			capabilities := make([]yandex.DeviceCapability, 3, 4)
 			capabilities[0] = yandex.DeviceCapability{
-				Type:        "devices.capabilities.range",
+				Type:        yandex.DeviceCapabilityTypeRange,
 				Retrievable: true,
-				Parameters: map[string]any{
-					"instance":      "volume",
-					"random_access": true,
-					"unit":          "unit.percent",
-					"range": map[string]any{
-						"min":       0,
-						"max":       100,
-						"precision": 1,
+				Parameters: yandex.CapabilityParameters{
+					Instance:     yandex.CapabilityInstanceVolume,
+					RandomAccess: true,
+					Unit:         yandex.CapabilityUnitPercent,
+					Range: yandex.RangeParameter{
+						Min:       0,
+						Max:       100,
+						Precision: 1,
 					},
 				},
 			}
 			capabilities[1] = yandex.DeviceCapability{
-				Type:        "devices.capabilities.toggle",
+				Type:        yandex.DeviceCapabilityTypeToggle,
 				Retrievable: true,
-				Parameters: map[string]any{
-					"instance": "mute",
+				Parameters: yandex.CapabilityParameters{
+					Instance: yandex.CapabilityInstanceMute,
 				},
 			}
 			capabilities[2] = yandex.DeviceCapability{
-				Type:        "devices.capabilities.toggle",
-				Retrievable: true,
-				Parameters: map[string]any{
-					"instance": "pause",
+				Type: yandex.DeviceCapabilityTypeToggle,
+				Parameters: yandex.CapabilityParameters{
+					Instance: yandex.CapabilityInstancePause,
 				},
 			}
 
 			if pc.CanPowerOn {
 				capabilities = append(capabilities, yandex.DeviceCapability{
-					Type:        "devices.capabilities.on_off",
+					Type:        yandex.DeviceCapabilityTypeOfOff,
 					Retrievable: true,
+					Parameters: yandex.CapabilityParameters{
+						Split: true,
+					},
 				})
 			}
 
 			devices[i] = yandex.Device{
 				ID:           pc.ID.String(),
 				Name:         pc.Name,
-				StatusInfo:   yandex.DeviceStatusInfo{},
 				Description:  pc.Description,
-				Room:         "",
-				Type:         "devices.types.other",
-				CustomData:   nil,
+				Type:         yandex.DeviceTypeOther,
 				Capabilities: capabilities,
-				Properties:   nil,
+				CustomData:   yandex.CustomData{CanPowerOn: pc.CanPowerOn},
 			}
 		}
 
