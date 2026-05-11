@@ -42,6 +42,10 @@ func New(
 		auth.NewAuthMiddleware(log),
 	)
 
+	r.Get(
+		"/",
+		func(w http.ResponseWriter, r *http.Request) { _, _ = fmt.Fprintf(w, "hello world") },
+	)
 	r.Get("/user/devices", devices.New(log, pcs))
 	r.Post("/user/devices/query", query.New(log, conn))
 	r.Post("/user/devices/action", action.New(log, conn, conn))

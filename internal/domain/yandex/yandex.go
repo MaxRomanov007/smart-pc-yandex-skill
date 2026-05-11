@@ -33,7 +33,7 @@ type Device struct {
 }
 
 type CustomData struct {
-	CanPowerOn bool `json:"can_power_on,omitempty"`
+	CanPowerOn bool `json:"can_power_on"`
 }
 
 type DeviceStatusInfo struct {
@@ -55,8 +55,8 @@ const (
 
 type DeviceCapability struct {
 	Type        string               `json:"type,omitempty"`
-	Retrievable bool                 `json:"retrievable,omitempty"`
-	Reportable  bool                 `json:"reportable,omitempty"`
+	Retrievable bool                 `json:"retrievable"`
+	Reportable  bool                 `json:"reportable"`
 	Parameters  CapabilityParameters `json:"parameters,omitempty"`
 	State       CapabilityState      `json:"state,omitempty"`
 }
@@ -74,7 +74,7 @@ type CapabilityParameters struct {
 	RandomAccess bool           `json:"random_access,omitempty"`
 	Unit         string         `json:"unit,omitempty"`
 	Split        bool           `json:"split,omitempty"`
-	Range        RangeParameter `json:"range_parameter,omitempty"`
+	Range        RangeParameter `json:"range,omitempty"`
 }
 
 type RangeParameter struct {
