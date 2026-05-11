@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"smart-pc-yandex-skill/internal/domain/yandex"
 	"smart-pc-yandex-skill/internal/http-server/middlewares/auth"
-	yaReqID "smart-pc-yandex-skill/internal/http-server/middlewares/ya-req-id"
 
 	"github.com/MaxRomanov007/smart-pc-go-lib/logger/sl"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/render"
 )
 
@@ -27,7 +27,11 @@ type CommandExecutor interface {
 	UnmuteUserPc(ctx context.Context, uid, pcID string) error
 }
 
-func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
+type StatusChecker interface {
+	GetUserPcEnabled(ctx context.Context, uid, pcID string) (bool, error)
+}
+
+func New(log *slog.Logger, executor CommandExecutor, checker StatusChecker) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		const op = "http-server.handlers.action"
 		log := log.With(sl.Op(op), sl.ReqID(r))
@@ -43,48 +47,60 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 
 		devices := make([]yandex.Device, len(req.Payload.Devices))
 		for i, device := range req.Payload.Devices {
+			log := log.With(slog.String("device_id", device.ID))
 			devices[i].ID = device.ID
 
-			log := log.With(slog.String("device_id", device.ID))
+			deviceEnabled, err := checker.GetUserPcEnabled(r.Context(), uid, device.ID)
+			if err != nil {
+				log.Error("failed to get user pc enabled", sl.Err(err))
+				(&devices[i].ActionResult).InternalError("failed to check if user pc is enabled")
+				continue
+			}
+
 			capabilities := make([]yandex.DeviceCapability, len(device.Capabilities))
 			for j, capability := range device.Capabilities {
+				log := log.With(slog.String("instance", capability.State.Instance))
 				capabilities[j].Type = capability.Type
 				capabilities[j].State.Instance = capability.State.Instance
 
-				log := log.With(slog.String("instance", capability.State.Instance))
+				ar := &capabilities[j].State.ActionResult
+
+				if !deviceEnabled && capability.State.Instance != yandex.CapabilityInstanceOn {
+					ar.DeviceOff()
+					continue
+				}
+
 				switch capability.State.Instance {
 				case yandex.CapabilityInstanceOn:
-					enabled, ok := capability.State.Value.(bool)
+					enable, ok := capability.State.Value.(bool)
 					if !ok {
 						log.Warn(
 							"capability state value is not bool",
 						)
-						capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-						capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-						capabilities[j].State.ActionResult.ErrorMessage = "value is not a boolean"
+						ar.InternalError("value is not a boolean")
 						continue
 					}
 
-					if enabled {
+					if enable {
 						if err := executor.PowerOnUserPc(r.Context(), uid, device.ID); err != nil {
 							log.Error(
 								"failed to power on user pc",
 								sl.Err(err),
 							)
-							capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-							capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-							capabilities[j].State.ActionResult.ErrorMessage = "failed to power on user pc"
+							ar.InternalError("failed to power on user pc")
 							continue
 						}
 					} else {
+						if !deviceEnabled {
+							ar.DeviceOff()
+							continue
+						}
 						if err := executor.PowerOffUserPc(r.Context(), uid, device.ID); err != nil {
 							log.Error(
 								"failed to power off user pc",
 								sl.Err(err),
 							)
-							capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-							capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-							capabilities[j].State.ActionResult.ErrorMessage = "failed to power off user pc"
+							ar.InternalError("failed to power off user pc")
 							continue
 						}
 					}
@@ -97,9 +113,7 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 						log.Warn(
 							"capability state value is not number",
 						)
-						capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-						capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-						capabilities[j].State.ActionResult.ErrorMessage = "value is not a number"
+						ar.InternalError("value is not a number")
 						continue
 					}
 
@@ -113,9 +127,7 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 							"failed to set user pc volume",
 							sl.Err(err),
 						)
-						capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-						capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-						capabilities[j].State.ActionResult.ErrorMessage = "failed to set user pc volume"
+						ar.InternalError("failed to set user pc volume")
 						continue
 					}
 
@@ -127,9 +139,7 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 							"failed to pause user pc",
 							sl.Err(err),
 						)
-						capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-						capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-						capabilities[j].State.ActionResult.ErrorMessage = "failed to pause user pc"
+						ar.InternalError("failed to pause user pc")
 						continue
 					}
 
@@ -141,9 +151,7 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 						log.Warn(
 							"capability state value is not bool",
 						)
-						capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-						capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-						capabilities[j].State.ActionResult.ErrorMessage = "value is not a boolean"
+						ar.InternalError("value is not a boolean")
 						continue
 					}
 
@@ -153,9 +161,7 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 								"failed to mute user pc",
 								sl.Err(err),
 							)
-							capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-							capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-							capabilities[j].State.ActionResult.ErrorMessage = "failed to mute user pc"
+							ar.InternalError("failed to mute user pc")
 							continue
 						}
 					} else {
@@ -164,14 +170,12 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 								"failed to unmute user pc",
 								sl.Err(err),
 							)
-							capabilities[j].State.ActionResult.Status = yandex.ErrorStatusCode
-							capabilities[j].State.ActionResult.ErrorCode = yandex.InternalErrorDeviceCode
-							capabilities[j].State.ActionResult.ErrorMessage = "failed to unmute user pc"
+							ar.InternalError("failed to unmute user pc")
 							continue
 						}
 					}
 
-					capabilities[j].State.ActionResult.Status = yandex.DoneStatusCode
+					ar.Done()
 					continue
 				}
 			}
@@ -179,9 +183,8 @@ func New(log *slog.Logger, executor CommandExecutor) http.HandlerFunc {
 			devices[i].Capabilities = capabilities
 		}
 
-		reqID := yaReqID.FromRequest(r)
 		render.JSON(w, r, yandex.Response{
-			RequestID: reqID,
+			RequestID: middleware.GetReqID(r.Context()),
 			Payload: yandex.DevicesPayload{
 				Devices: devices,
 			},

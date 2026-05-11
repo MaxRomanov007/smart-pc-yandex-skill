@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"smart-pc-yandex-skill/internal/domain/yandex"
 	"smart-pc-yandex-skill/internal/http-server/middlewares/auth"
-	yaReqID "smart-pc-yandex-skill/internal/http-server/middlewares/ya-req-id"
 
 	"github.com/MaxRomanov007/smart-pc-go-lib/domain/models"
 	"github.com/MaxRomanov007/smart-pc-go-lib/logger/sl"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/render"
 )
 
@@ -22,7 +22,6 @@ func New(log *slog.Logger, getter PcsGetter) http.HandlerFunc {
 		log := log.With(sl.Op(op), sl.ReqID(r))
 
 		uid, _ := auth.GetUserInfo(r)
-		reqID := yaReqID.FromRequest(r)
 
 		pcs, err := getter.GetPcs(r, uid)
 		if err != nil {
@@ -83,7 +82,7 @@ func New(log *slog.Logger, getter PcsGetter) http.HandlerFunc {
 		}
 
 		render.JSON(w, r, yandex.Response{
-			RequestID: reqID,
+			RequestID: middleware.GetReqID(r.Context()),
 			Payload: yandex.DevicesPayload{
 				UserID:  uid,
 				Devices: devices,

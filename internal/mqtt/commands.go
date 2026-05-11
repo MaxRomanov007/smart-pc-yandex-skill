@@ -26,22 +26,7 @@ const (
 func (c *Connection) PowerOnUserPc(ctx context.Context, uid, pcID string) error {
 	const op = "mqtt.commands.PowerOnUserPc"
 
-	message := commandMessage.Message{
-		Type: WakerCommandType,
-		Data: commandMessage.Data{
-			Command: PowerOnCommand,
-		},
-	}
-	data, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("%s: failed to marshal message: %w", op, err)
-	}
-
-	if _, err := c.cm.Publish(ctx, &paho.Publish{
-		QoS:     1,
-		Topic:   c.userPcTopic(uid, pcID, "command"),
-		Payload: data,
-	}); err != nil {
+	if err := c.publishCommand(ctx, uid, pcID, WakerCommandType, PowerOnCommand, nil); err != nil {
 		return fmt.Errorf("%s: failed to send command: %w", op, err)
 	}
 
@@ -51,22 +36,7 @@ func (c *Connection) PowerOnUserPc(ctx context.Context, uid, pcID string) error 
 func (c *Connection) PowerOffUserPc(ctx context.Context, uid, pcID string) error {
 	const op = "mqtt.commands.PowerOffUserPc"
 
-	message := commandMessage.Message{
-		Type: PcCommandType,
-		Data: commandMessage.Data{
-			Command: PowerOffCommand,
-		},
-	}
-	data, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("%s: failed to marshal message: %w", op, err)
-	}
-
-	if _, err := c.cm.Publish(ctx, &paho.Publish{
-		QoS:     1,
-		Topic:   c.userPcTopic(uid, pcID, "command"),
-		Payload: data,
-	}); err != nil {
+	if err := c.publishCommand(ctx, uid, pcID, PcCommandType, PowerOffCommand, nil); err != nil {
 		return fmt.Errorf("%s: failed to send command: %w", op, err)
 	}
 
@@ -85,23 +55,14 @@ func (c *Connection) SetUserPcVolume(ctx context.Context, uid, pcID string, volu
 		return fmt.Errorf("%s: failed to marshal parameter: %w", op, err)
 	}
 
-	message := commandMessage.Message{
-		Type: PcCommandType,
-		Data: commandMessage.Data{
-			Command:   SetVolumeCommand,
-			Parameter: parameter,
-		},
-	}
-	data, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("%s: failed to marshal message: %w", op, err)
-	}
-
-	if _, err := c.cm.Publish(ctx, &paho.Publish{
-		QoS:     1,
-		Topic:   c.userPcTopic(uid, pcID, "command"),
-		Payload: data,
-	}); err != nil {
+	if err := c.publishCommand(
+		ctx,
+		uid,
+		pcID,
+		PcCommandType,
+		SetVolumeCommand,
+		parameter,
+	); err != nil {
 		return fmt.Errorf("%s: failed to send command: %w", op, err)
 	}
 
@@ -111,22 +72,7 @@ func (c *Connection) SetUserPcVolume(ctx context.Context, uid, pcID string, volu
 func (c *Connection) PauseUserPc(ctx context.Context, uid, pcID string) error {
 	const op = "mqtt.commands.PauseUserPc"
 
-	message := commandMessage.Message{
-		Type: PcCommandType,
-		Data: commandMessage.Data{
-			Command: PlayPauseCommand,
-		},
-	}
-	data, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("%s: failed to marshal message: %w", op, err)
-	}
-
-	if _, err := c.cm.Publish(ctx, &paho.Publish{
-		QoS:     1,
-		Topic:   c.userPcTopic(uid, pcID, "command"),
-		Payload: data,
-	}); err != nil {
+	if err := c.publishCommand(ctx, uid, pcID, PcCommandType, PlayPauseCommand, nil); err != nil {
 		return fmt.Errorf("%s: failed to send command: %w", op, err)
 	}
 
@@ -136,22 +82,7 @@ func (c *Connection) PauseUserPc(ctx context.Context, uid, pcID string) error {
 func (c *Connection) MuteUserPc(ctx context.Context, uid, pcID string) error {
 	const op = "mqtt.commands.MuteUserPc"
 
-	message := commandMessage.Message{
-		Type: PcCommandType,
-		Data: commandMessage.Data{
-			Command: MuteCommand,
-		},
-	}
-	data, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("%s: failed to marshal message: %w", op, err)
-	}
-
-	if _, err := c.cm.Publish(ctx, &paho.Publish{
-		QoS:     1,
-		Topic:   c.userPcTopic(uid, pcID, "command"),
-		Payload: data,
-	}); err != nil {
+	if err := c.publishCommand(ctx, uid, pcID, PcCommandType, MuteCommand, nil); err != nil {
 		return fmt.Errorf("%s: failed to send command: %w", op, err)
 	}
 
@@ -161,10 +92,25 @@ func (c *Connection) MuteUserPc(ctx context.Context, uid, pcID string) error {
 func (c *Connection) UnmuteUserPc(ctx context.Context, uid, pcID string) error {
 	const op = "mqtt.commands.UnmuteUserPc"
 
+	if err := c.publishCommand(ctx, uid, pcID, PcCommandType, UnmuteCommand, nil); err != nil {
+		return fmt.Errorf("%s: failed to send command: %w", op, err)
+	}
+
+	return nil
+}
+
+func (c *Connection) publishCommand(
+	ctx context.Context,
+	uid, pcID, messageType, command string,
+	parameter []byte,
+) error {
+	const op = "mqtt.commands.publishCommand"
+
 	message := commandMessage.Message{
-		Type: PcCommandType,
+		Type: messageType,
 		Data: commandMessage.Data{
-			Command: UnmuteCommand,
+			Command:   command,
+			Parameter: parameter,
 		},
 	}
 	data, err := json.Marshal(message)

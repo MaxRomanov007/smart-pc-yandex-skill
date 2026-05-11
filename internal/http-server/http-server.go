@@ -11,7 +11,6 @@ import (
 	"smart-pc-yandex-skill/internal/http-server/handlers/devices"
 	"smart-pc-yandex-skill/internal/http-server/handlers/query"
 	"smart-pc-yandex-skill/internal/http-server/middlewares/auth"
-	yaReqID "smart-pc-yandex-skill/internal/http-server/middlewares/ya-req-id"
 	"smart-pc-yandex-skill/internal/mqtt"
 	"smart-pc-yandex-skill/internal/services/pcs"
 
@@ -41,12 +40,11 @@ func New(
 		middleware.Recoverer,
 		logmw.New(log),
 		auth.NewAuthMiddleware(log),
-		yaReqID.New(log),
 	)
 
 	r.Get("/user/devices", devices.New(log, pcs))
 	r.Post("/user/devices/query", query.New(log, conn))
-	r.Post("/user/devices/action", action.New(log, conn))
+	r.Post("/user/devices/action", action.New(log, conn, conn))
 
 	srv := &http.Server{
 		Addr:         cfg.Address,

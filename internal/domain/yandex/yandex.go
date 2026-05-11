@@ -13,6 +13,7 @@ type DevicesPayload struct {
 const (
 	DeviceTypeOther         = "devices.types.other"
 	InternalErrorDeviceCode = "INTERNAL_ERROR"
+	DeviceOffError          = "DEVICE_OFF"
 )
 
 type Device struct {
@@ -28,6 +29,7 @@ type Device struct {
 	DeviceInfo   DeviceInfo         `json:"device_info,omitempty"`
 	ErrorCode    string             `json:"error_code,omitempty"`
 	ErrorMessage string             `json:"error_message,omitempty"`
+	ActionResult ActionResult       `json:"action_result,omitempty"`
 }
 
 type CustomData struct {
@@ -96,6 +98,21 @@ type ActionResult struct {
 	Status       string `json:"status"`
 	ErrorCode    string `json:"error_code"`
 	ErrorMessage string `json:"error_message"`
+}
+
+func (ar *ActionResult) Done() {
+	ar.Status = DoneStatusCode
+}
+
+func (ar *ActionResult) InternalError(msg string) {
+	ar.Status = ErrorStatusCode
+	ar.ErrorCode = InternalErrorDeviceCode
+	ar.ErrorMessage = msg
+}
+
+func (ar *ActionResult) DeviceOff() {
+	ar.Status = ErrorStatusCode
+	ar.ErrorCode = DeviceOffError
 }
 
 type DeviceProperty struct {
